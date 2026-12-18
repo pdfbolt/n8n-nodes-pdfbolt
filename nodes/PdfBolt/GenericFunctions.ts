@@ -102,6 +102,39 @@ export function sanitizeFilename(name: string): string {
 	return name.replace(/[^a-zA-Z0-9._-]/g, '_');
 }
 
+const NUMERIC_TEXT = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
+
+/**
+ * An expression in a number field can give text such as "0.5"; the API rejects it, while Make and Zapier
+ * convert it. Text that is entirely a number after trimming becomes a number; anything else stays as it is.
+ */
+export function toNumber<T>(value: T): T | number {
+	if (typeof value !== 'string') return value;
+	const text = value.trim();
+	return NUMERIC_TEXT.test(text) ? Number(text) : value;
+}
+
+/** Text "true" or "false" (any case, trimmed) from an expression in a boolean field becomes a boolean. */
+export function toBoolean<T>(value: T): T | boolean {
+	if (typeof value !== 'string') return value;
+	const text = value.trim().toLowerCase();
+	if (text === 'true') return true;
+	if (text === 'false') return false;
+	return value;
+}
+
+const NUMBER_OPTIONS = ['scale', 'deviceScaleFactor', 'timeout'];
+const BOOLEAN_OPTIONS = [
+	'landscape',
+	'preferCssPageSize',
+	'printBackground',
+	'javaScriptEnabled',
+	'tagged',
+	'isMobile',
+	'applyExtraHTTPHeadersToAllResources',
+	'preserveBlack',
+];
+
 /** Template ID from a version 1 text field or a version 2 resource locator. */
 export function getTemplateId(this: IExecuteFunctions, itemIndex: number): string {
 	const raw = this.getNodeParameter('templateId', itemIndex, '', { extractValue: true }) as unknown;
@@ -262,7 +295,15 @@ export function buildRequestBody(
 	}
 
 	// Additional Options
-	const additionalOptions = this.getNodeParameter('additionalOptions', itemIndex, {}) as IDataObject;
+	const additionalOptions = {
+		...(this.getNodeParameter('additionalOptions', itemIndex, {}) as IDataObject),
+	};
+	for (const key of NUMBER_OPTIONS) {
+		if (key in additionalOptions) additionalOptions[key] = toNumber(additionalOptions[key]);
+	}
+	for (const key of BOOLEAN_OPTIONS) {
+		if (key in additionalOptions) additionalOptions[key] = toBoolean(additionalOptions[key]);
+	}
 
 	// Page Layout
 	if (additionalOptions.format) body.format = additionalOptions.format;
@@ -331,11 +372,15 @@ export function buildRequestBody(
 	}
 
 	// Viewport & Device
-	const viewportValues = this.getNodeParameter(
+	const viewportRaw = this.getNodeParameter(
 		'additionalOptions.viewportSize.values',
 		itemIndex,
 		{},
-	) as { width?: number; height?: number };
+	) as { width?: unknown; height?: unknown };
+	const viewportValues = {
+		width: toNumber(viewportRaw.width),
+		height: toNumber(viewportRaw.height),
+	};
 	if (viewportValues.width || viewportValues.height) {
 		if (!viewportValues.width || !viewportValues.height) {
 			throw new NodeOperationError(
