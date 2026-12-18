@@ -67,7 +67,7 @@ export const convertTemplateFields: INodeProperties[] = [
 		required: true,
 		default: '{}',
 		placeholder: '{"customerName": "John Doe", "invoiceNumber": "INV-001"}',
-		description: 'JSON object with data for your template. Property names must match the {{variableName}} placeholders in your template. <a href="https://pdfbolt.com/docs/parameters#templatedata" target="_blank">Learn&nbsp;more</a>.',
+		description: 'JSON object with data for your template. Property names must match the {{variableName}} placeholders in your template. To use values from earlier nodes, write the whole object as one expression, for example <code>{{ { name: $&#106;son.name } }}</code>. Values inserted into JSON text can break it when they contain quotes or line breaks. <a href="https://pdfbolt.com/docs/parameters#templatedata" target="_blank">Learn&nbsp;more</a>.',
 		displayOptions: {
 			show: {
 				operation: ['convertTemplate'],
