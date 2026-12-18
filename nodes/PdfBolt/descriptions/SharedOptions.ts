@@ -23,12 +23,13 @@ export const sharedOptions: INodeProperties = {
 			displayName: 'Color Space',
 			name: 'colorSpace',
 			type: 'options',
-			default: 'rgb',
+			default: '',
 			options: [
+				{ name: 'None', value: '' },
 				{ name: 'RGB (Digital / Screens)', value: 'rgb' },
 				{ name: 'CMYK (Professional Printing)', value: 'cmyk' },
 			],
-			description: 'RGB for screens (default). CMYK for professional printing. CMYK is required when using PDF Standard. <a href="https://pdfbolt.com/docs/parameters#colorspace" target="_blank">Learn&nbsp;more</a>.',
+			description: 'RGB for screens, CMYK for professional printing. Requires the Growth plan or higher. <a href="https://pdfbolt.com/docs/parameters#colorspace" target="_blank">Learn&nbsp;more</a>.',
 		},
 		{
 			displayName: 'Compression',
@@ -201,14 +202,15 @@ export const sharedOptions: INodeProperties = {
 			displayName: 'ICC Profile',
 			name: 'iccProfile',
 			type: 'options',
-			default: 'fogra39',
+			default: '',
 			options: [
 				{ name: 'FOGRA39 (Europe, Coated)', value: 'fogra39' },
 				{ name: 'FOGRA51 (Europe, Modern)', value: 'fogra51' },
-				{ name: 'SWOP (North America, Web Offset)', value: 'swop' },
 				{ name: 'GRACoL (North America, Commercial)', value: 'gracol' },
+				{ name: 'None', value: '' },
+				{ name: 'SWOP (North America, Web Offset)', value: 'swop' },
 			],
-			description: 'Color profile for RGB-to-CMYK conversion. Europe: FOGRA51 (modern) or FOGRA39 (most common). North America: GRACoL (commercial) or SWOP (web offset). <a href="https://pdfbolt.com/docs/parameters#iccprofile" target="_blank">Learn&nbsp;more</a>.',
+			description: 'Color profile for RGB-to-CMYK conversion. Europe: FOGRA51 (modern) or FOGRA39 (most common). North America: GRACoL (commercial) or SWOP (web offset). Requires Color Space set to CMYK and the Growth plan or higher. <a href="https://pdfbolt.com/docs/parameters#iccprofile" target="_blank">Learn&nbsp;more</a>.',
 		},
 		{
 			displayName: 'Is Mobile',
@@ -281,7 +283,7 @@ export const sharedOptions: INodeProperties = {
 				{ name: 'PDF/X-4 (Recommended)', value: 'pdf-x-4' },
 				{ name: 'PDF/X-1a (Strict)', value: 'pdf-x-1a' },
 			],
-			description: 'PDF/X compliance for professional printing. PDF/X-4 – modern standard supporting transparency. PDF/X-1a – strict, no transparency. Both auto-convert to CMYK. <a href="https://pdfbolt.com/docs/parameters#pdfstandard" target="_blank">Learn&nbsp;more</a>.',
+			description: 'PDF/X compliance for professional printing. PDF/X-4 – modern standard supporting transparency. PDF/X-1a – strict, no transparency. Both auto-convert to CMYK. Can\'t be combined with RGB. Requires the Growth plan or higher. <a href="https://pdfbolt.com/docs/parameters#pdfstandard" target="_blank">Learn&nbsp;more</a>.',
 		},
 		{
 			displayName: 'Prefer CSS Page Size',
@@ -295,7 +297,7 @@ export const sharedOptions: INodeProperties = {
 			name: 'preserveBlack',
 			type: 'boolean',
 			default: true,
-			description: 'Whether pure black (#000) maps to 100% K ink only (sharp text and lines) or gets converted to rich black through ICC profile (deeper black for large areas). <a href="https://pdfbolt.com/docs/parameters#preserveblack" target="_blank">Learn&nbsp;more</a>.',
+			description: 'Whether pure black (#000) maps to 100% K ink only (sharp text and lines) or gets converted to rich black through ICC profile (deeper black for large areas). Used only with Color Space set to CMYK or a PDF Standard. Requires the Growth plan or higher. <a href="https://pdfbolt.com/docs/parameters#preserveblack" target="_blank">Learn&nbsp;more</a>.',
 		},
 		{
 			displayName: 'Print Background',

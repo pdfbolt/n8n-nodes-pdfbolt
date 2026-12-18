@@ -407,19 +407,20 @@ export function buildRequestBody(
 	if (additionalOptions.contentDisposition) body.contentDisposition = additionalOptions.contentDisposition;
 	if (additionalOptions.compression) body.compression = additionalOptions.compression;
 
-	// Print Production
+	// Print Production: only the values the user chose. Preserve Black changes nothing without CMYK or a
+	// PDF Standard, so it is sent only with one of them.
 	const colorSpace = additionalOptions.colorSpace as string | undefined;
 	const iccProfile = additionalOptions.iccProfile as string | undefined;
 	const preserveBlack = additionalOptions.preserveBlack as boolean | undefined;
 	const pdfStandard = additionalOptions.pdfStandard as string | undefined;
-	if (colorSpace || iccProfile || preserveBlack !== undefined || pdfStandard) {
-		const printProduction: IDataObject = {};
-		if (pdfStandard) printProduction.pdfStandard = pdfStandard;
-		if (colorSpace) printProduction.colorSpace = colorSpace;
-		if (iccProfile) printProduction.iccProfile = iccProfile;
-		if (preserveBlack !== undefined) printProduction.preserveBlack = preserveBlack;
-		body.printProduction = printProduction;
+	const printProduction: IDataObject = {};
+	if (pdfStandard) printProduction.pdfStandard = pdfStandard;
+	if (colorSpace) printProduction.colorSpace = colorSpace;
+	if (iccProfile) printProduction.iccProfile = iccProfile;
+	if (preserveBlack !== undefined && (colorSpace === 'cmyk' || pdfStandard)) {
+		printProduction.preserveBlack = preserveBlack;
 	}
+	if (Object.keys(printProduction).length > 0) body.printProduction = printProduction;
 
 	return body;
 }
