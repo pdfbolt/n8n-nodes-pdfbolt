@@ -305,14 +305,23 @@ export function buildRequestBody(
 		if (key in additionalOptions) additionalOptions[key] = toBoolean(additionalOptions[key]);
 	}
 
+	// Version 2 sends every boolean and number option the user added, also false and 1, so a value saved in a
+	// template can be switched back. Version 1 keeps the 1.0.x rules, so saved workflows give the same PDF.
+	const sendAsSet = this.getNode().typeVersion >= 2;
+	const added = (key: string) => sendAsSet && key in additionalOptions;
+
 	// Page Layout
 	if (additionalOptions.format) body.format = additionalOptions.format;
-	if (additionalOptions.landscape) body.landscape = additionalOptions.landscape;
+	if (added('landscape') || additionalOptions.landscape) body.landscape = additionalOptions.landscape;
 	if (additionalOptions.width) body.width = (additionalOptions.width as string).trim();
 	if (additionalOptions.height) body.height = (additionalOptions.height as string).trim();
 	if (additionalOptions.pageRanges) body.pageRanges = (additionalOptions.pageRanges as string).trim();
-	if (additionalOptions.scale !== undefined && additionalOptions.scale !== 1) body.scale = additionalOptions.scale;
-	if (additionalOptions.preferCssPageSize) body.preferCssPageSize = additionalOptions.preferCssPageSize;
+	if (added('scale') || (additionalOptions.scale !== undefined && additionalOptions.scale !== 1)) {
+		body.scale = additionalOptions.scale;
+	}
+	if (added('preferCssPageSize') || additionalOptions.preferCssPageSize) {
+		body.preferCssPageSize = additionalOptions.preferCssPageSize;
+	}
 
 	// Margin
 	const marginTop = (additionalOptions.marginTop as string | undefined)?.trim();
@@ -343,13 +352,17 @@ export function buildRequestBody(
 	}
 
 	// Rendering
-	if (additionalOptions.printBackground) body.printBackground = true;
+	if (added('printBackground')) body.printBackground = additionalOptions.printBackground;
+	else if (additionalOptions.printBackground) body.printBackground = true;
 	if (additionalOptions.emulateMediaType) body.emulateMediaType = additionalOptions.emulateMediaType;
-	if (additionalOptions.javaScriptEnabled === false) body.javaScriptEnabled = false;
-	if (additionalOptions.timeout) body.timeout = additionalOptions.timeout;
+	if (added('javaScriptEnabled') || additionalOptions.javaScriptEnabled === false) {
+		body.javaScriptEnabled = additionalOptions.javaScriptEnabled;
+	}
+	if (added('timeout') || additionalOptions.timeout) body.timeout = additionalOptions.timeout;
 	if (additionalOptions.waitUntil) body.waitUntil = additionalOptions.waitUntil;
 	if (additionalOptions.waitForFunction) body.waitForFunction = additionalOptions.waitForFunction;
-	if (additionalOptions.tagged) body.tagged = true;
+	if (added('tagged')) body.tagged = additionalOptions.tagged;
+	else if (additionalOptions.tagged) body.tagged = true;
 
 	// Wait For Selector
 	const waitForSelectorValues = this.getNodeParameter(
@@ -394,8 +407,12 @@ export function buildRequestBody(
 			height: viewportValues.height,
 		};
 	}
-	if (additionalOptions.isMobile) body.isMobile = true;
-	if (additionalOptions.deviceScaleFactor && additionalOptions.deviceScaleFactor !== 1) {
+	if (added('isMobile')) body.isMobile = additionalOptions.isMobile;
+	else if (additionalOptions.isMobile) body.isMobile = true;
+	if (
+		added('deviceScaleFactor') ||
+		(additionalOptions.deviceScaleFactor && additionalOptions.deviceScaleFactor !== 1)
+	) {
 		body.deviceScaleFactor = additionalOptions.deviceScaleFactor;
 	}
 
@@ -425,8 +442,11 @@ export function buildRequestBody(
 		}
 		body.extraHTTPHeaders = headers;
 
-		if (additionalOptions.applyExtraHTTPHeadersToAllResources === false) {
-			body.applyExtraHTTPHeadersToAllResources = false;
+		if (
+			added('applyExtraHTTPHeadersToAllResources') ||
+			additionalOptions.applyExtraHTTPHeadersToAllResources === false
+		) {
+			body.applyExtraHTTPHeadersToAllResources = additionalOptions.applyExtraHTTPHeadersToAllResources;
 		}
 	}
 
