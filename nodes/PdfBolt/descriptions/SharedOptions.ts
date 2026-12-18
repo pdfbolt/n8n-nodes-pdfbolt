@@ -119,7 +119,7 @@ export const sharedOptions: INodeProperties = {
 			type: 'string',
 			default: '',
 			placeholder: 'e.g. invoice_001',
-			description: 'Filename for the PDF (max 255 chars, letters / numbers / dots / underscores / hyphens). The .pdf extension is added automatically. <a href="https://pdfbolt.com/docs/parameters#filename" target="_blank">Learn&nbsp;more</a>.',
+			description: 'Filename for the PDF (max 255 chars). The .pdf extension is added automatically. For Sync and Async downloads, characters other than letters A–Z, digits, dots, underscores, and hyphens are replaced with _ in the file name. <a href="https://pdfbolt.com/docs/parameters#filename" target="_blank">Learn&nbsp;more</a>.',
 		},
 		{
 			displayName: 'Footer Template',

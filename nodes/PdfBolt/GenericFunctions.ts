@@ -1,5 +1,6 @@
 import type {
 	IExecuteFunctions,
+	ILoadOptionsFunctions,
 	IHttpRequestMethods,
 	IHttpRequestOptions,
 	IDataObject,
@@ -10,6 +11,8 @@ import { NodeApiError, NodeOperationError } from 'n8n-workflow';
 import { version as packageVersion } from '../../package.json';
 
 export const USER_AGENT = `n8n-nodes-pdfbolt/${packageVersion}`;
+
+const EMPTY_HEADER_FOOTER = '<span></span>';
 
 export function base64Encode(str: string): string {
 	return Buffer.from(str).toString('base64');
@@ -65,8 +68,52 @@ function extractApiError(error: unknown): { errorCode?: string; errorMessage?: s
 	}
 }
 
+/** nginx answers 413 with an HTML page above the 10 MB body limit; same text as the Zapier app. */
+export const PAYLOAD_TOO_LARGE_MESSAGE =
+	'The request exceeds the size limit of your plan. Shorten the HTML or link to images by URL.';
+
+/** HTTP status of a failed request, whatever wrapper n8n put around it. */
+export function getHttpStatus(error: unknown): number | undefined {
+	const err = error as {
+		httpCode?: string | number | null;
+		statusCode?: number;
+		status?: number;
+		response?: { status?: number };
+		cause?: { status?: number; statusCode?: number; response?: { status?: number } };
+	};
+	const candidates = [
+		err.httpCode,
+		err.statusCode,
+		err.status,
+		err.response?.status,
+		err.cause?.status,
+		err.cause?.statusCode,
+		err.cause?.response?.status,
+	];
+	for (const candidate of candidates) {
+		const status = Number(candidate);
+		if (Number.isInteger(status) && status >= 100) return status;
+	}
+	return undefined;
+}
+
+/** The backend accepts only these characters in `filename`; others become `_`, as in the Zapier app. */
+export function sanitizeFilename(name: string): string {
+	return name.replace(/[^a-zA-Z0-9._-]/g, '_');
+}
+
+/** Template ID from a version 1 text field or a version 2 resource locator. */
+export function getTemplateId(this: IExecuteFunctions, itemIndex: number): string {
+	const raw = this.getNodeParameter('templateId', itemIndex, '', { extractValue: true }) as unknown;
+	const value =
+		raw && typeof raw === 'object' && 'value' in (raw as IDataObject)
+			? (raw as IDataObject).value
+			: raw;
+	return String(value ?? '').trim();
+}
+
 export async function pdfBoltApiRequest(
-	this: IExecuteFunctions,
+	this: IExecuteFunctions | ILoadOptionsFunctions,
 	method: IHttpRequestMethods,
 	endpoint: string,
 	body?: IDataObject,
@@ -110,6 +157,18 @@ export async function pdfBoltApiRequest(
 			}
 			throw new NodeApiError(this.getNode(), error as JsonObject, { message, description });
 		}
+		const status = getHttpStatus(error);
+		if (status === 413) {
+			if (error instanceof NodeApiError) {
+				error.message = PAYLOAD_TOO_LARGE_MESSAGE;
+				error.description = 'HTTP 413 Payload Too Large';
+			}
+			throw new NodeApiError(this.getNode(), error as JsonObject, {
+				message: PAYLOAD_TOO_LARGE_MESSAGE,
+				description: 'HTTP 413 Payload Too Large',
+				httpCode: '413',
+			});
+		}
 		throw new NodeApiError(this.getNode(), error as JsonObject);
 	}
 }
@@ -134,7 +193,7 @@ export function buildRequestBody(
 			body.url = url;
 		}
 	} else if (operation === 'convertTemplate') {
-		const templateId = (this.getNodeParameter('templateId', itemIndex, '') as string).trim();
+		const templateId = getTemplateId.call(this, itemIndex);
 		if (templateId) {
 			body.templateId = templateId;
 		}
@@ -229,14 +288,17 @@ export function buildRequestBody(
 	}
 
 	// Header & Footer (auto-enable displayHeaderFooter when templates are set)
-	if (additionalOptions.headerTemplate) {
-		body.headerTemplate = base64Encode(additionalOptions.headerTemplate as string);
-	}
-	if (additionalOptions.footerTemplate) {
-		body.footerTemplate = base64Encode(additionalOptions.footerTemplate as string);
-	}
-	if (body.headerTemplate || body.footerTemplate) {
+	const headerTemplate = additionalOptions.headerTemplate as string | undefined;
+	const footerTemplate = additionalOptions.footerTemplate as string | undefined;
+	if (headerTemplate || footerTemplate) {
 		body.displayHeaderFooter = true;
+		// For HTML and URL sources Chromium fills a missing template with its default (date and title at
+		// the top, URL and page numbers at the bottom). A template's own header or footer must stay.
+		const fill = operation === 'convertTemplate' ? undefined : EMPTY_HEADER_FOOTER;
+		const header = headerTemplate || fill;
+		const footer = footerTemplate || fill;
+		if (header) body.headerTemplate = base64Encode(header);
+		if (footer) body.footerTemplate = base64Encode(footer);
 	}
 
 	// Rendering
@@ -340,7 +402,8 @@ export function buildRequestBody(
 	}
 
 	// Output
-	if (additionalOptions.filename) body.filename = (additionalOptions.filename as string).trim();
+	const filename = (additionalOptions.filename as string | undefined)?.trim();
+	if (filename) body.filename = sanitizeFilename(filename);
 	if (additionalOptions.contentDisposition) body.contentDisposition = additionalOptions.contentDisposition;
 	if (additionalOptions.compression) body.compression = additionalOptions.compression;
 

@@ -12,6 +12,7 @@ import { convertHtmlFields } from './descriptions/ConvertHtmlDescription';
 import { convertUrlFields } from './descriptions/ConvertUrlDescription';
 import { convertTemplateFields } from './descriptions/ConvertTemplateDescription';
 import { sharedOptions } from './descriptions/SharedOptions';
+import { searchPublishedTemplates } from './ListSearch';
 
 export class PdfBolt implements INodeType {
 	description: INodeTypeDescription = {
@@ -19,7 +20,8 @@ export class PdfBolt implements INodeType {
 		name: 'pdfBolt',
 		icon: { light: 'file:pdfbolt.svg', dark: 'file:pdfbolt.svg' },
 		group: ['transform'],
-		version: 1,
+		version: [1, 2],
+		defaultVersion: 2,
 		subtitle: '={{{"convertHtml":"HTML to PDF","convertUrl":"URL to PDF","convertTemplate":"Template to PDF","getUsage":"Get Usage"}[$parameter["operation"]]}}',
 		description: 'Generate PDFs from HTML, URLs, and templates with PDFBolt API',
 		codex: {
@@ -267,6 +269,12 @@ export class PdfBolt implements INodeType {
 			sharedOptions,
 		],
 		usableAsTool: true,
+	};
+
+	methods = {
+		listSearch: {
+			searchPublishedTemplates,
+		},
 	};
 
 	async execute(this: IExecuteFunctions): Promise<INodeExecutionData[][]> {
