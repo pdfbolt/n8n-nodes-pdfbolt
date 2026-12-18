@@ -21,7 +21,7 @@
       "id": "ca3b44d4-e363-454b-9992-da78b807aa49",
       "name": "PDFBolt",
       "type": "n8n-nodes-pdfbolt.pdfBolt",
-      "typeVersion": 1,
+      "typeVersion": 2,
       "position": [
         240,
         0
