@@ -22,7 +22,7 @@ export class PdfBoltApi implements ICredentialType {
 			typeOptions: { password: true },
 			default: '',
 			required: true,
-			hint: 'Copy your conversion API key from <a href="https://app.pdfbolt.com/api-keys" target="_blank">API Credentials</a> in your PDFBolt dashboard.',
+			hint: 'Copy an API key from <a href="https://app.pdfbolt.com/api-keys" target="_blank">API keys</a> in your PDFBolt dashboard.',
 		},
 	];
 

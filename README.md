@@ -15,14 +15,14 @@ As an instance owner or admin, open **Settings > Community nodes**. Enter `n8n-n
 ## Generate your first PDF
 
 1. If you don't have a PDFBolt account, [sign up](https://app.pdfbolt.com/register). The free plan includes 50 document conversions per month. No credit card is required.
-2. Open [API Credentials](https://app.pdfbolt.com/api-keys) in your PDFBolt dashboard and copy a key from **Conversion API Keys**.
+2. Open [API keys](https://app.pdfbolt.com/api-keys) in your PDFBolt dashboard and copy a key from the **API keys** section.
 3. In n8n, create a workflow, open the workflow menu, and select **Import from URL**. Paste the URL below to load an example workflow that converts sample HTML to PDF.
 
    ```text
    https://raw.githubusercontent.com/pdfbolt/n8n-nodes-pdfbolt/main/examples/first-pdf.json
    ```
 
-4. Open the **PDFBolt** node and add a new credential. Paste your conversion API key into the **API Key** field and save.
+4. Open the **PDFBolt** node and add a new credential. Paste your API key into the **API Key** field and save.
 5. Run the workflow, then open the **PDFBolt** node. In the output panel, download `document.pdf` from the `data` field.
 
 To generate a PDF with your own content, edit the HTML in the **PDFBolt** node and run the workflow again.
@@ -33,7 +33,7 @@ To generate a PDF with your own content, edit the HTML in the **PDFBolt** node a
 | --- | --- |
 | Convert HTML to PDF | Render HTML and CSS as a PDF. Enter HTML directly or use HTML from a previous node. |
 | Convert URL to PDF | Save a web page as a PDF. |
-| Convert Template to PDF | Generate a PDF from a published PDFBolt template and JSON data. |
+| Convert Template to PDF | Generate a PDF from a published PDFBolt template and JSON data. Choose the template from a list or enter its ID. |
 | Get Usage | Check your plan, remaining credits, and when those credits expire. |
 
 ## Endpoints
@@ -67,7 +67,7 @@ Connect **PDFBolt Tool** to the **Tool** input on the **AI Agent** node. Select 
 ## Resources
 
 - [PDFBolt n8n integration guide](https://pdfbolt.com/docs/automation-platform-integrations/n8n-integration-guide/pdfbolt-community-node)
-- [PDFBolt API Credentials](https://app.pdfbolt.com/api-keys)
+- [PDFBolt API keys](https://app.pdfbolt.com/api-keys)
 - [PDFBolt API documentation](https://pdfbolt.com/docs)
 - [n8n community nodes documentation](https://docs.n8n.io/integrations/community-nodes/)
 
