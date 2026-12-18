@@ -41,5 +41,14 @@ export class PdfBoltApi implements ICredentialType {
 			url: '/v1/usage',
 			method: 'GET',
 		},
+		rules: [
+			{
+				type: 'responseCode',
+				properties: {
+					value: 401,
+					message: 'The API key is missing, invalid, disabled, or blocked. Copy an active key from the API keys page (https://app.pdfbolt.com/api-keys).',
+				},
+			},
+		],
 	};
 }
