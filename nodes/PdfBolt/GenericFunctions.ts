@@ -370,14 +370,8 @@ export function buildRequestBody(
 		itemIndex,
 		{},
 	) as { selector?: string; state?: string };
-	if (waitForSelectorValues.state && !waitForSelectorValues.selector) {
-		throw new NodeOperationError(
-			this.getNode(),
-			'Wait For Selector requires a CSS selector.',
-			{ itemIndex },
-		);
-	}
-	if (waitForSelectorValues.selector) {
+	// An empty selector (for example an expression empty for this item) means no wait, whatever the State.
+	if (String(waitForSelectorValues.selector ?? '').trim()) {
 		body.waitForSelector = {
 			selector: waitForSelectorValues.selector,
 			state: waitForSelectorValues.state || 'visible',
