@@ -170,7 +170,7 @@ export class PdfBolt implements INodeType {
 					{
 						name: 'Async (PDF via Webhook)',
 						value: 'async',
-						description: 'Convert in the background and send the result to your webhook when ready. Best for large volumes.',
+						description: 'Convert in the background and send the result to your webhook when ready. Best for large volumes. Available on paid plans.',
 					},
 				],
 				displayOptions: {
@@ -207,7 +207,7 @@ export class PdfBolt implements INodeType {
 				type: 'string',
 				default: '',
 				placeholder: 'https://s3-your-bucket.com?token=abcdef',
-				description: 'Presigned URL for uploading the PDF directly to your own S3 bucket. If not set, PDFs are stored in PDFBolt S3 for 24 hours. <a href="https://pdfbolt.com/docs/s3-bucket-upload" target="_blank">Learn&nbsp;more</a>.',
+				description: 'Presigned URL for uploading the PDF directly to your own S3 bucket. If not set, PDFs are stored in PDFBolt S3 for 24 hours. Available on paid plans. <a href="https://pdfbolt.com/docs/s3-bucket-upload" target="_blank">Learn&nbsp;more</a>.',
 				displayOptions: {
 					show: {
 						operation: ['convertHtml', 'convertUrl', 'convertTemplate'],

@@ -331,7 +331,7 @@ export const sharedOptions: INodeProperties = {
 			type: 'number',
 			typeOptions: { minValue: 1, maxValue: 60000 },
 			default: 30000,
-			description: 'Maximum wait time for the page to load, in milliseconds (e.g. 30000 = 30 seconds). <a href="https://pdfbolt.com/docs/parameters#timeout" target="_blank">Learn&nbsp;more</a>.',
+			description: 'Maximum wait time for the page to load, in milliseconds (e.g. 10000 = 10 seconds). The maximum depends on your plan, see <a href="https://pdfbolt.com/pricing" target="_blank">Pricing</a>. <a href="https://pdfbolt.com/docs/parameters#timeout" target="_blank">Learn&nbsp;more</a>.',
 		},
 		{
 			displayName: 'Viewport Size',
