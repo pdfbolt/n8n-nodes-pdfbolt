@@ -72,6 +72,10 @@ function extractApiError(error: unknown): { errorCode?: string; errorMessage?: s
 export const PAYLOAD_TOO_LARGE_MESSAGE =
 	'The request exceeds the size limit of your plan. Shorten the HTML or link to images by URL.';
 
+/** Added to the API's own message, which names the limit that was hit. The node does not retry by itself. */
+export const RATE_LIMIT_HINT =
+	"You've hit your plan's rate limit. Wait and run again, add a Wait node between items, or turn on Retry On Fail with a longer wait. Limits: https://pdfbolt.com/docs/rate-limits";
+
 /** HTTP status of a failed request, whatever wrapper n8n put around it. */
 export function getHttpStatus(error: unknown): number | undefined {
 	const err = error as {
@@ -177,9 +181,11 @@ export async function pdfBoltApiRequest(
 		) as IDataObject | Buffer;
 	} catch (error) {
 		const apiError = extractApiError(error);
+		const status = getHttpStatus(error);
 		if (apiError?.errorCode || apiError?.errorMessage) {
 			const message = apiError.errorMessage || 'API error';
-			const description = `Error code: ${apiError.errorCode || 'UNKNOWN'}`;
+			const code = `Error code: ${apiError.errorCode || 'UNKNOWN'}`;
+			const description = status === 429 ? `${code}. ${RATE_LIMIT_HINT}` : code;
 			if (error instanceof NodeApiError) {
 				error.message = message;
 				error.description = description;
@@ -190,7 +196,17 @@ export async function pdfBoltApiRequest(
 			}
 			throw new NodeApiError(this.getNode(), error as JsonObject, { message, description });
 		}
-		const status = getHttpStatus(error);
+		if (status === 429) {
+			if (error instanceof NodeApiError) {
+				error.message = 'Request limit exceeded.';
+				error.description = RATE_LIMIT_HINT;
+			}
+			throw new NodeApiError(this.getNode(), error as JsonObject, {
+				message: 'Request limit exceeded.',
+				description: RATE_LIMIT_HINT,
+				httpCode: '429',
+			});
+		}
 		if (status === 413) {
 			if (error instanceof NodeApiError) {
 				error.message = PAYLOAD_TOO_LARGE_MESSAGE;
