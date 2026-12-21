@@ -18,7 +18,7 @@ If your instance installs community nodes from npm (`N8N_UNVERIFIED_PACKAGES_ENA
 
 ## Generate your first PDF
 
-1. If you don't have a PDFBolt account, [sign up](https://app.pdfbolt.com/register). The free plan includes 50 document conversions per month. No credit card is required.
+1. If you don't have a PDFBolt account, [sign up](https://app.pdfbolt.com/register). The Free plan includes 50 document conversions per month. No credit card is required.
 2. Open [API keys](https://app.pdfbolt.com/api-keys) in your PDFBolt dashboard and copy a key from the **API keys** section.
 3. Open the example workflow [first-pdf.json](https://raw.githubusercontent.com/pdfbolt/n8n-nodes-pdfbolt/main/examples/first-pdf.json), which converts a sample invoice page to PDF, and copy all of it.
 4. In n8n, create a workflow, click the empty canvas, and paste with **Ctrl+V** (**Cmd+V** on a Mac). You get a **Manual Trigger** connected to a **PDFBolt** node. If n8n also offers to connect an AI tool, skip it. The example doesn't need it.
