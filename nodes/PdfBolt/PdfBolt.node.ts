@@ -298,8 +298,9 @@ export class PdfBolt implements INodeType {
 				// ── Convert operations ──
 				const endpointType = this.getNodeParameter('endpointType', i) as string;
 				const body = buildRequestBody.call(this, operation, endpointType, i);
+				// n8n keeps only the part after the last slash of a binary file name, so "INV/2026/001" would become "001.pdf".
 				const filenameRaw = ((this.getNodeParameter('additionalOptions', i, {}) as IDataObject)
-					.filename as string | undefined)?.trim();
+					.filename as string | undefined)?.trim().replace(/[/\\]/g, '_');
 				const filename = filenameRaw
 					? (filenameRaw.endsWith('.pdf') ? filenameRaw : `${filenameRaw}.pdf`)
 					: 'document.pdf';
