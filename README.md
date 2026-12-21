@@ -4,26 +4,26 @@ n8n community node for [PDFBolt](https://pdfbolt.com), an HTML to PDF API. Gener
 
 ## Install
 
+Only an instance owner or admin can install community nodes. After installation, everyone on the instance can use the node.
+
 ### n8n Cloud
 
-In the workflow editor, open the nodes panel, search for **PDFBolt**, and install the verified node. If you don't have permission to install nodes, ask your instance owner or admin.
+On the canvas, open the nodes panel with **+** or the **N** key, search for **PDFBolt**, select it, and click **Install node**. See the [n8n guide to verified community nodes](https://docs.n8n.io/integrations/community-nodes/installation-and-management/install-verified-community-nodes) for details.
 
 ### Self-hosted n8n
 
-As an instance owner or admin, open **Settings > Community nodes**. Enter `n8n-nodes-pdfbolt` as the package name, acknowledge the risks, and confirm the installation. See the [n8n installation guide](https://docs.n8n.io/integrations/community-nodes/installation-and-management/gui-installation) for details.
+Follow the steps for n8n Cloud. Verified community nodes appear in the nodes panel unless the instance sets `N8N_VERIFIED_PACKAGES_ENABLED` to `false`.
+
+If your instance installs community nodes from npm (`N8N_UNVERIFIED_PACKAGES_ENABLED` set to `true`), you can also open **Settings > Community nodes**, click **Install**, enter `n8n-nodes-pdfbolt`, confirm that you understand the risks, and click **Install**. See the [n8n installation guide](https://docs.n8n.io/integrations/community-nodes/installation-and-management/gui-installation).
 
 ## Generate your first PDF
 
 1. If you don't have a PDFBolt account, [sign up](https://app.pdfbolt.com/register). The free plan includes 50 document conversions per month. No credit card is required.
 2. Open [API keys](https://app.pdfbolt.com/api-keys) in your PDFBolt dashboard and copy a key from the **API keys** section.
-3. In n8n, create a workflow, open the workflow menu, and select **Import from URL**. Paste the URL below to load an example workflow that converts sample HTML to PDF.
-
-   ```text
-   https://raw.githubusercontent.com/pdfbolt/n8n-nodes-pdfbolt/main/examples/first-pdf.json
-   ```
-
-4. Open the **PDFBolt** node and add a new credential. Paste your API key into the **API Key** field and save.
-5. Run the workflow, then open the **PDFBolt** node. In the output panel, download `document.pdf` from the `data` field.
+3. Open the example workflow [first-pdf.json](https://raw.githubusercontent.com/pdfbolt/n8n-nodes-pdfbolt/main/examples/first-pdf.json), which converts sample HTML to PDF, and copy all of it.
+4. In n8n, create a workflow, click the empty canvas, and paste with **Ctrl+V** (**Cmd+V** on a Mac). You get a **Manual Trigger** connected to a **PDFBolt** node.
+5. Open the **PDFBolt** node. Under **Credential**, select **Create new credential**, paste your API key into **API Key**, and click **Save**.
+6. Click **Execute step**. In the output panel, open the **Binary** tab and download `document.pdf` from the `data` field.
 
 To generate a PDF with your own content, edit the HTML in the **PDFBolt** node and run the workflow again.
 
