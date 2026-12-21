@@ -20,12 +20,12 @@ If your instance installs community nodes from npm (`N8N_UNVERIFIED_PACKAGES_ENA
 
 1. If you don't have a PDFBolt account, [sign up](https://app.pdfbolt.com/register). The free plan includes 50 document conversions per month. No credit card is required.
 2. Open [API keys](https://app.pdfbolt.com/api-keys) in your PDFBolt dashboard and copy a key from the **API keys** section.
-3. Open the example workflow [first-pdf.json](https://raw.githubusercontent.com/pdfbolt/n8n-nodes-pdfbolt/main/examples/first-pdf.json), which converts sample HTML to PDF, and copy all of it.
-4. In n8n, create a workflow, click the empty canvas, and paste with **Ctrl+V** (**Cmd+V** on a Mac). You get a **Manual Trigger** connected to a **PDFBolt** node.
+3. Open the example workflow [first-pdf.json](https://raw.githubusercontent.com/pdfbolt/n8n-nodes-pdfbolt/main/examples/first-pdf.json), which converts a sample invoice page to PDF, and copy all of it.
+4. In n8n, create a workflow, click the empty canvas, and paste with **Ctrl+V** (**Cmd+V** on a Mac). You get a **Manual Trigger** connected to a **PDFBolt** node. If n8n also offers to connect an AI tool, skip it. The example doesn't need it.
 5. Open the **PDFBolt** node. Under **Credential**, select **Create new credential**, paste your API key into **API Key**, and click **Save**.
-6. Click **Execute step**. In the output panel, open the **Binary** tab and download `document.pdf` from the `data` field.
+6. Click **Execute step**. In the output panel, the `data` field holds `document.pdf`. Click **Download** to save it.
 
-To generate a PDF with your own content, edit the HTML in the **PDFBolt** node and run the workflow again.
+To convert your own page, change the **URL** in the **PDFBolt** node and run the workflow again. To convert HTML or a PDFBolt template, change the **Operation**.
 
 ## Operations
 
