@@ -1,5 +1,6 @@
 import type {
 	IExecuteFunctions,
+	ILoadOptionsFunctions,
 	IHttpRequestMethods,
 	IHttpRequestOptions,
 	IDataObject,
@@ -10,6 +11,8 @@ import { NodeApiError, NodeOperationError } from 'n8n-workflow';
 import { version as packageVersion } from '../../package.json';
 
 export const USER_AGENT = `n8n-nodes-pdfbolt/${packageVersion}`;
+
+const EMPTY_HEADER_FOOTER = '<span></span>';
 
 export function base64Encode(str: string): string {
 	return Buffer.from(str).toString('base64');
@@ -65,8 +68,89 @@ function extractApiError(error: unknown): { errorCode?: string; errorMessage?: s
 	}
 }
 
+/** nginx answers 413 with an HTML page above the 10 MB body limit; same text as the Zapier app. */
+export const PAYLOAD_TOO_LARGE_MESSAGE =
+	'The request exceeds the size limit of your plan. Shorten the HTML or link to images by URL.';
+
+/** Added to the API's own message, which names the limit that was hit. The node does not retry by itself. */
+export const RATE_LIMIT_HINT =
+	"You've hit your plan's rate limit. Wait and run again, add a Wait node between items, or turn on Retry On Fail with a longer wait. Limits: https://pdfbolt.com/docs/rate-limits";
+
+/** HTTP status of a failed request, whatever wrapper n8n put around it. */
+export function getHttpStatus(error: unknown): number | undefined {
+	const err = error as {
+		httpCode?: string | number | null;
+		statusCode?: number;
+		status?: number;
+		response?: { status?: number };
+		cause?: { status?: number; statusCode?: number; response?: { status?: number } };
+	};
+	const candidates = [
+		err.httpCode,
+		err.statusCode,
+		err.status,
+		err.response?.status,
+		err.cause?.status,
+		err.cause?.statusCode,
+		err.cause?.response?.status,
+	];
+	for (const candidate of candidates) {
+		const status = Number(candidate);
+		if (Number.isInteger(status) && status >= 100) return status;
+	}
+	return undefined;
+}
+
+/** The backend accepts only these characters in `filename`; others become `_`, as in the Zapier app. */
+export function sanitizeFilename(name: string): string {
+	return name.replace(/[^a-zA-Z0-9._-]/g, '_');
+}
+
+const NUMERIC_TEXT = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
+
+/**
+ * An expression in a number field can give text such as "0.5"; the API rejects it, while Make and Zapier
+ * convert it. Text that is entirely a number after trimming becomes a number; anything else stays as it is.
+ */
+export function toNumber<T>(value: T): T | number {
+	if (typeof value !== 'string') return value;
+	const text = value.trim();
+	return NUMERIC_TEXT.test(text) ? Number(text) : value;
+}
+
+/** Text "true" or "false" (any case, trimmed) from an expression in a boolean field becomes a boolean. */
+export function toBoolean<T>(value: T): T | boolean {
+	if (typeof value !== 'string') return value;
+	const text = value.trim().toLowerCase();
+	if (text === 'true') return true;
+	if (text === 'false') return false;
+	return value;
+}
+
+const NUMBER_OPTIONS = ['scale', 'deviceScaleFactor', 'timeout'];
+const BOOLEAN_OPTIONS = [
+	'landscape',
+	'preferCssPageSize',
+	'printBackground',
+	'javaScriptEnabled',
+	'tagged',
+	'isMobile',
+	'applyExtraHTTPHeadersToAllResources',
+	'preserveBlack',
+];
+
+/** Template ID from a version 1 text field or a version 2 resource locator. */
+export function getTemplateId(this: IExecuteFunctions, itemIndex: number): string {
+	const raw = this.getNodeParameter('templateId', itemIndex, '', { extractValue: true }) as unknown;
+	const value =
+		raw && typeof raw === 'object' && 'value' in (raw as IDataObject)
+			? (raw as IDataObject).value
+			: raw;
+	return String(value ?? '').trim();
+}
+
 export async function pdfBoltApiRequest(
-	this: IExecuteFunctions,
+	this: IExecuteFunctions | ILoadOptionsFunctions,
 	method: IHttpRequestMethods,
 	endpoint: string,
 	body?: IDataObject,
@@ -97,9 +181,11 @@ export async function pdfBoltApiRequest(
 		) as IDataObject | Buffer;
 	} catch (error) {
 		const apiError = extractApiError(error);
+		const status = getHttpStatus(error);
 		if (apiError?.errorCode || apiError?.errorMessage) {
 			const message = apiError.errorMessage || 'API error';
-			const description = `Error code: ${apiError.errorCode || 'UNKNOWN'}`;
+			const code = `Error code: ${apiError.errorCode || 'UNKNOWN'}`;
+			const description = status === 429 ? `${code}. ${RATE_LIMIT_HINT}` : code;
 			if (error instanceof NodeApiError) {
 				error.message = message;
 				error.description = description;
@@ -109,6 +195,28 @@ export async function pdfBoltApiRequest(
 				}
 			}
 			throw new NodeApiError(this.getNode(), error as JsonObject, { message, description });
+		}
+		if (status === 429) {
+			if (error instanceof NodeApiError) {
+				error.message = 'Request limit exceeded.';
+				error.description = RATE_LIMIT_HINT;
+			}
+			throw new NodeApiError(this.getNode(), error as JsonObject, {
+				message: 'Request limit exceeded.',
+				description: RATE_LIMIT_HINT,
+				httpCode: '429',
+			});
+		}
+		if (status === 413) {
+			if (error instanceof NodeApiError) {
+				error.message = PAYLOAD_TOO_LARGE_MESSAGE;
+				error.description = 'HTTP 413 Payload Too Large';
+			}
+			throw new NodeApiError(this.getNode(), error as JsonObject, {
+				message: PAYLOAD_TOO_LARGE_MESSAGE,
+				description: 'HTTP 413 Payload Too Large',
+				httpCode: '413',
+			});
 		}
 		throw new NodeApiError(this.getNode(), error as JsonObject);
 	}
@@ -134,7 +242,7 @@ export function buildRequestBody(
 			body.url = url;
 		}
 	} else if (operation === 'convertTemplate') {
-		const templateId = (this.getNodeParameter('templateId', itemIndex, '') as string).trim();
+		const templateId = getTemplateId.call(this, itemIndex);
 		if (templateId) {
 			body.templateId = templateId;
 		}
@@ -203,16 +311,43 @@ export function buildRequestBody(
 	}
 
 	// Additional Options
-	const additionalOptions = this.getNodeParameter('additionalOptions', itemIndex, {}) as IDataObject;
+	const additionalOptions = {
+		...(this.getNodeParameter('additionalOptions', itemIndex, {}) as IDataObject),
+	};
+	for (const key of NUMBER_OPTIONS) {
+		if (key in additionalOptions) additionalOptions[key] = toNumber(additionalOptions[key]);
+	}
+	for (const key of BOOLEAN_OPTIONS) {
+		if (key in additionalOptions) additionalOptions[key] = toBoolean(additionalOptions[key]);
+	}
+
+	// Version 2 sends every boolean and number option the user added, also false and 1, so a value saved in a
+	// template can be switched back. Version 1 keeps the 1.0.x rules, so saved workflows give the same PDF.
+	const sendAsSet = this.getNode().typeVersion >= 2;
+	// An added option whose expression gives empty text or null for this item counts as not set, like an empty
+	// Wait For Selector.
+	if (sendAsSet) {
+		for (const key of [...NUMBER_OPTIONS, ...BOOLEAN_OPTIONS]) {
+			const value = additionalOptions[key];
+			if (key in additionalOptions && (value === null || (typeof value === 'string' && value.trim() === ''))) {
+				delete additionalOptions[key];
+			}
+		}
+	}
+	const added = (key: string) => sendAsSet && key in additionalOptions;
 
 	// Page Layout
 	if (additionalOptions.format) body.format = additionalOptions.format;
-	if (additionalOptions.landscape) body.landscape = additionalOptions.landscape;
+	if (added('landscape') || additionalOptions.landscape) body.landscape = additionalOptions.landscape;
 	if (additionalOptions.width) body.width = (additionalOptions.width as string).trim();
 	if (additionalOptions.height) body.height = (additionalOptions.height as string).trim();
 	if (additionalOptions.pageRanges) body.pageRanges = (additionalOptions.pageRanges as string).trim();
-	if (additionalOptions.scale !== undefined && additionalOptions.scale !== 1) body.scale = additionalOptions.scale;
-	if (additionalOptions.preferCssPageSize) body.preferCssPageSize = additionalOptions.preferCssPageSize;
+	if (added('scale') || (additionalOptions.scale !== undefined && additionalOptions.scale !== 1)) {
+		body.scale = additionalOptions.scale;
+	}
+	if (added('preferCssPageSize') || additionalOptions.preferCssPageSize) {
+		body.preferCssPageSize = additionalOptions.preferCssPageSize;
+	}
 
 	// Margin
 	const marginTop = (additionalOptions.marginTop as string | undefined)?.trim();
@@ -229,24 +364,31 @@ export function buildRequestBody(
 	}
 
 	// Header & Footer (auto-enable displayHeaderFooter when templates are set)
-	if (additionalOptions.headerTemplate) {
-		body.headerTemplate = base64Encode(additionalOptions.headerTemplate as string);
-	}
-	if (additionalOptions.footerTemplate) {
-		body.footerTemplate = base64Encode(additionalOptions.footerTemplate as string);
-	}
-	if (body.headerTemplate || body.footerTemplate) {
+	const headerTemplate = additionalOptions.headerTemplate as string | undefined;
+	const footerTemplate = additionalOptions.footerTemplate as string | undefined;
+	if (headerTemplate || footerTemplate) {
 		body.displayHeaderFooter = true;
+		// For HTML and URL sources Chromium fills a missing template with its default (date and title at
+		// the top, URL and page numbers at the bottom). A template's own header or footer must stay.
+		const fill = operation === 'convertTemplate' ? undefined : EMPTY_HEADER_FOOTER;
+		const header = headerTemplate || fill;
+		const footer = footerTemplate || fill;
+		if (header) body.headerTemplate = base64Encode(header);
+		if (footer) body.footerTemplate = base64Encode(footer);
 	}
 
 	// Rendering
-	if (additionalOptions.printBackground) body.printBackground = true;
+	if (added('printBackground')) body.printBackground = additionalOptions.printBackground;
+	else if (additionalOptions.printBackground) body.printBackground = true;
 	if (additionalOptions.emulateMediaType) body.emulateMediaType = additionalOptions.emulateMediaType;
-	if (additionalOptions.javaScriptEnabled === false) body.javaScriptEnabled = false;
-	if (additionalOptions.timeout) body.timeout = additionalOptions.timeout;
+	if (added('javaScriptEnabled') || additionalOptions.javaScriptEnabled === false) {
+		body.javaScriptEnabled = additionalOptions.javaScriptEnabled;
+	}
+	if (added('timeout') || additionalOptions.timeout) body.timeout = additionalOptions.timeout;
 	if (additionalOptions.waitUntil) body.waitUntil = additionalOptions.waitUntil;
 	if (additionalOptions.waitForFunction) body.waitForFunction = additionalOptions.waitForFunction;
-	if (additionalOptions.tagged) body.tagged = true;
+	if (added('tagged')) body.tagged = additionalOptions.tagged;
+	else if (additionalOptions.tagged) body.tagged = true;
 
 	// Wait For Selector
 	const waitForSelectorValues = this.getNodeParameter(
@@ -254,14 +396,8 @@ export function buildRequestBody(
 		itemIndex,
 		{},
 	) as { selector?: string; state?: string };
-	if (waitForSelectorValues.state && !waitForSelectorValues.selector) {
-		throw new NodeOperationError(
-			this.getNode(),
-			'Wait For Selector requires a CSS selector.',
-			{ itemIndex },
-		);
-	}
-	if (waitForSelectorValues.selector) {
+	// An empty selector (for example an expression empty for this item) means no wait, whatever the State.
+	if (String(waitForSelectorValues.selector ?? '').trim()) {
 		body.waitForSelector = {
 			selector: waitForSelectorValues.selector,
 			state: waitForSelectorValues.state || 'visible',
@@ -269,11 +405,15 @@ export function buildRequestBody(
 	}
 
 	// Viewport & Device
-	const viewportValues = this.getNodeParameter(
+	const viewportRaw = this.getNodeParameter(
 		'additionalOptions.viewportSize.values',
 		itemIndex,
 		{},
-	) as { width?: number; height?: number };
+	) as { width?: unknown; height?: unknown };
+	const viewportValues = {
+		width: toNumber(viewportRaw.width),
+		height: toNumber(viewportRaw.height),
+	};
 	if (viewportValues.width || viewportValues.height) {
 		if (!viewportValues.width || !viewportValues.height) {
 			throw new NodeOperationError(
@@ -287,8 +427,12 @@ export function buildRequestBody(
 			height: viewportValues.height,
 		};
 	}
-	if (additionalOptions.isMobile) body.isMobile = true;
-	if (additionalOptions.deviceScaleFactor && additionalOptions.deviceScaleFactor !== 1) {
+	if (added('isMobile')) body.isMobile = additionalOptions.isMobile;
+	else if (additionalOptions.isMobile) body.isMobile = true;
+	if (
+		added('deviceScaleFactor') ||
+		(additionalOptions.deviceScaleFactor && additionalOptions.deviceScaleFactor !== 1)
+	) {
 		body.deviceScaleFactor = additionalOptions.deviceScaleFactor;
 	}
 
@@ -318,8 +462,11 @@ export function buildRequestBody(
 		}
 		body.extraHTTPHeaders = headers;
 
-		if (additionalOptions.applyExtraHTTPHeadersToAllResources === false) {
-			body.applyExtraHTTPHeadersToAllResources = false;
+		if (
+			added('applyExtraHTTPHeadersToAllResources') ||
+			additionalOptions.applyExtraHTTPHeadersToAllResources === false
+		) {
+			body.applyExtraHTTPHeadersToAllResources = additionalOptions.applyExtraHTTPHeadersToAllResources;
 		}
 	}
 
@@ -340,23 +487,25 @@ export function buildRequestBody(
 	}
 
 	// Output
-	if (additionalOptions.filename) body.filename = (additionalOptions.filename as string).trim();
+	const filename = (additionalOptions.filename as string | undefined)?.trim();
+	if (filename) body.filename = sanitizeFilename(filename);
 	if (additionalOptions.contentDisposition) body.contentDisposition = additionalOptions.contentDisposition;
 	if (additionalOptions.compression) body.compression = additionalOptions.compression;
 
-	// Print Production
+	// Print Production: only the values the user chose. Preserve Black changes nothing without CMYK or a
+	// PDF Standard, so it is sent only with one of them.
 	const colorSpace = additionalOptions.colorSpace as string | undefined;
 	const iccProfile = additionalOptions.iccProfile as string | undefined;
 	const preserveBlack = additionalOptions.preserveBlack as boolean | undefined;
 	const pdfStandard = additionalOptions.pdfStandard as string | undefined;
-	if (colorSpace || iccProfile || preserveBlack !== undefined || pdfStandard) {
-		const printProduction: IDataObject = {};
-		if (pdfStandard) printProduction.pdfStandard = pdfStandard;
-		if (colorSpace) printProduction.colorSpace = colorSpace;
-		if (iccProfile) printProduction.iccProfile = iccProfile;
-		if (preserveBlack !== undefined) printProduction.preserveBlack = preserveBlack;
-		body.printProduction = printProduction;
+	const printProduction: IDataObject = {};
+	if (pdfStandard) printProduction.pdfStandard = pdfStandard;
+	if (colorSpace) printProduction.colorSpace = colorSpace;
+	if (iccProfile) printProduction.iccProfile = iccProfile;
+	if (preserveBlack !== undefined && (colorSpace === 'cmyk' || pdfStandard)) {
+		printProduction.preserveBlack = preserveBlack;
 	}
+	if (Object.keys(printProduction).length > 0) body.printProduction = printProduction;
 
 	return body;
 }

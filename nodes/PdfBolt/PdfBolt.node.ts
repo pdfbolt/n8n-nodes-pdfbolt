@@ -5,13 +5,14 @@ import type {
 	INodeTypeDescription,
 	IDataObject,
 } from 'n8n-workflow';
-import { NodeConnectionTypes, NodeOperationError } from 'n8n-workflow';
+import { NodeApiError, NodeConnectionTypes, NodeOperationError } from 'n8n-workflow';
 
-import { pdfBoltApiRequest, buildRequestBody } from './GenericFunctions';
+import { pdfBoltApiRequest, buildRequestBody, getHttpStatus } from './GenericFunctions';
 import { convertHtmlFields } from './descriptions/ConvertHtmlDescription';
 import { convertUrlFields } from './descriptions/ConvertUrlDescription';
 import { convertTemplateFields } from './descriptions/ConvertTemplateDescription';
 import { sharedOptions } from './descriptions/SharedOptions';
+import { searchPublishedTemplates } from './ListSearch';
 
 export class PdfBolt implements INodeType {
 	description: INodeTypeDescription = {
@@ -19,7 +20,8 @@ export class PdfBolt implements INodeType {
 		name: 'pdfBolt',
 		icon: { light: 'file:pdfbolt.svg', dark: 'file:pdfbolt.svg' },
 		group: ['transform'],
-		version: 1,
+		version: [1, 2],
+		defaultVersion: 2,
 		subtitle: '={{{"convertHtml":"HTML to PDF","convertUrl":"URL to PDF","convertTemplate":"Template to PDF","getUsage":"Get Usage"}[$parameter["operation"]]}}',
 		description: 'Generate PDFs from HTML, URLs, and templates with PDFBolt API',
 		codex: {
@@ -168,7 +170,7 @@ export class PdfBolt implements INodeType {
 					{
 						name: 'Async (PDF via Webhook)',
 						value: 'async',
-						description: 'Convert in the background and send the result to your webhook when ready. Best for large volumes.',
+						description: 'Convert in the background and send the result to your webhook when ready. Best for large volumes. Available on paid plans.',
 					},
 				],
 				displayOptions: {
@@ -205,7 +207,7 @@ export class PdfBolt implements INodeType {
 				type: 'string',
 				default: '',
 				placeholder: 'https://s3-your-bucket.com?token=abcdef',
-				description: 'Presigned URL for uploading the PDF directly to your own S3 bucket. If not set, PDFs are stored in PDFBolt S3 for 24 hours. <a href="https://pdfbolt.com/docs/s3-bucket-upload" target="_blank">Learn&nbsp;more</a>.',
+				description: 'Presigned URL for uploading the PDF directly to your own S3 bucket. If not set, PDFs are stored in PDFBolt S3 for 24 hours. Available on paid plans. <a href="https://pdfbolt.com/docs/s3-bucket-upload" target="_blank">Learn&nbsp;more</a>.',
 				displayOptions: {
 					show: {
 						operation: ['convertHtml', 'convertUrl', 'convertTemplate'],
@@ -269,6 +271,12 @@ export class PdfBolt implements INodeType {
 		usableAsTool: true,
 	};
 
+	methods = {
+		listSearch: {
+			searchPublishedTemplates,
+		},
+	};
+
 	async execute(this: IExecuteFunctions): Promise<INodeExecutionData[][]> {
 		const items = this.getInputData();
 		const returnData: INodeExecutionData[] = [];
@@ -290,8 +298,9 @@ export class PdfBolt implements INodeType {
 				// ── Convert operations ──
 				const endpointType = this.getNodeParameter('endpointType', i) as string;
 				const body = buildRequestBody.call(this, operation, endpointType, i);
+				// n8n keeps only the part after the last slash of a binary file name, so "INV/2026/001" would become "001.pdf".
 				const filenameRaw = ((this.getNodeParameter('additionalOptions', i, {}) as IDataObject)
-					.filename as string | undefined)?.trim();
+					.filename as string | undefined)?.trim().replace(/[/\\]/g, '_');
 				const filename = filenameRaw
 					? (filenameRaw.endsWith('.pdf') ? filenameRaw : `${filenameRaw}.pdf`)
 					: 'document.pdf';
@@ -347,8 +356,10 @@ export class PdfBolt implements INodeType {
 
 			} catch (error) {
 				if (this.continueOnFail()) {
+					// A rate limit keeps the hint next to the API's message, as in the error panel.
+					const description = getHttpStatus(error) === 429 ? (error as NodeApiError).description : undefined;
 					returnData.push({
-						json: { error: (error as Error).message },
+						json: { error: (error as Error).message, ...(description ? { description } : {}) },
 						pairedItem: { item: i },
 					});
 					continue;
