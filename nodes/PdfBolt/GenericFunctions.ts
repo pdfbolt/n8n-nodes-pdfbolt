@@ -324,6 +324,16 @@ export function buildRequestBody(
 	// Version 2 sends every boolean and number option the user added, also false and 1, so a value saved in a
 	// template can be switched back. Version 1 keeps the 1.0.x rules, so saved workflows give the same PDF.
 	const sendAsSet = this.getNode().typeVersion >= 2;
+	// An added option whose expression gives empty text or null for this item counts as not set, like an empty
+	// Wait For Selector.
+	if (sendAsSet) {
+		for (const key of [...NUMBER_OPTIONS, ...BOOLEAN_OPTIONS]) {
+			const value = additionalOptions[key];
+			if (key in additionalOptions && (value === null || (typeof value === 'string' && value.trim() === ''))) {
+				delete additionalOptions[key];
+			}
+		}
+	}
 	const added = (key: string) => sendAsSet && key in additionalOptions;
 
 	// Page Layout
