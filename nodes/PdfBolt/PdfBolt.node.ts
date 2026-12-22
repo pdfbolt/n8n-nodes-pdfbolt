@@ -5,9 +5,9 @@ import type {
 	INodeTypeDescription,
 	IDataObject,
 } from 'n8n-workflow';
-import { NodeApiError, NodeConnectionTypes, NodeOperationError } from 'n8n-workflow';
+import { NodeConnectionTypes, NodeOperationError } from 'n8n-workflow';
 
-import { pdfBoltApiRequest, buildRequestBody, getHttpStatus } from './GenericFunctions';
+import { pdfBoltApiRequest, buildRequestBody, getErrorText } from './GenericFunctions';
 import { convertHtmlFields } from './descriptions/ConvertHtmlDescription';
 import { convertUrlFields } from './descriptions/ConvertUrlDescription';
 import { convertTemplateFields } from './descriptions/ConvertTemplateDescription';
@@ -356,10 +356,10 @@ export class PdfBolt implements INodeType {
 
 			} catch (error) {
 				if (this.continueOnFail()) {
-					// A rate limit keeps the hint next to the API's message, as in the error panel.
-					const description = getHttpStatus(error) === 429 ? (error as NodeApiError).description : undefined;
+					// Any extra field here (such as `description`) can make n8n send the item to the success output,
+					// so everything the user should read goes into the `error` text.
 					returnData.push({
-						json: { error: (error as Error).message, ...(description ? { description } : {}) },
+						json: { error: getErrorText(error) },
 						pairedItem: { item: i },
 					});
 					continue;

@@ -101,6 +101,13 @@ export function getHttpStatus(error: unknown): number | undefined {
 	return undefined;
 }
 
+/** Text for a failed item when the node continues on error. Never empty: n8n reads an empty `error` as success. */
+export function getErrorText(error: unknown): string {
+	const message = (error as Error | undefined)?.message?.trim() || 'Unknown error';
+	if (getHttpStatus(error) !== 429) return message;
+	return `${/[.!?]$/.test(message) ? message : `${message}.`} ${RATE_LIMIT_HINT}`;
+}
+
 /** The backend accepts only these characters in `filename`; others become `_`, as in the Zapier app. */
 export function sanitizeFilename(name: string): string {
 	return name.replace(/[^a-zA-Z0-9._-]/g, '_');
