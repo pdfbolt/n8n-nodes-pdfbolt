@@ -273,9 +273,11 @@ export function buildRequestBody(
 
 	// Endpoint-specific parameters. Version 3 keeps the optional ones in Delivery Options, versions 1 and 2 at the top level.
 	const isVersion3 = this.getNode().typeVersion >= 3;
-	const deliveryOptions = isVersion3
-		? (this.getNodeParameter('deliveryOptions', itemIndex, {}) as IDataObject)
-		: {};
+	// Read only for Sync and Async, so Direct never evaluates the hidden collection.
+	const deliveryOptions =
+		isVersion3 && (endpointType === 'sync' || endpointType === 'async')
+			? (this.getNodeParameter('deliveryOptions', itemIndex, {}) as IDataObject)
+			: {};
 	const deliveryOption = (name: string): unknown =>
 		isVersion3 ? deliveryOptions[name] : this.getNodeParameter(name, itemIndex, '');
 	if (endpointType === 'sync' || endpointType === 'async') {

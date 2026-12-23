@@ -104,6 +104,11 @@ test('version 3: sync ignores retry delays left in Delivery Options', async () =
 	assert.deepEqual(Object.keys(sync.body), ['html']);
 });
 
+test('version 3: Direct does not read Delivery Options', async () => {
+	const direct = await request({ endpointType: 'direct', deliveryOptions: { customS3PresignedUrl: null } }, 3);
+	assert.deepEqual(Object.keys(direct.body), ['html']);
+});
+
 test('version 3 rejects retry delays that are not whole minutes', async () => {
 	await assert.rejects(
 		request({ endpointType: 'async', webhook: 'https://example.com/hook', deliveryOptions: { retryDelays: '1,2.5' } }, 3),
