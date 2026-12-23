@@ -271,9 +271,32 @@ export function buildRequestBody(
 		body.templateData = templateData ?? {};
 	}
 
-	// Endpoint-specific parameters
+	// Endpoint-specific parameters. Version 3 keeps the optional ones in Delivery Options, versions 1 and 2 at the top level.
+	const isVersion3 = this.getNode().typeVersion >= 3;
+	// Read only for Sync and Async, so Direct never evaluates the hidden collection.
+	const deliveryOptions =
+		isVersion3 && (endpointType === 'sync' || endpointType === 'async')
+			? (this.getNodeParameter('deliveryOptions', itemIndex, {}) as IDataObject)
+			: {};
+	const deliveryOption = (name: string): unknown =>
+		isVersion3 ? deliveryOptions[name] : this.getNodeParameter(name, itemIndex, '');
 	if (endpointType === 'sync' || endpointType === 'async') {
-		const customS3PresignedUrl = (this.getNodeParameter('customS3PresignedUrl', itemIndex, '') as string).trim();
+		let customS3PresignedUrl: string;
+		if (isVersion3) {
+			// An added option whose expression gives no text must not silently send the PDF to PDFBolt storage instead.
+			const s3Value = deliveryOptions.customS3PresignedUrl;
+			if ('customS3PresignedUrl' in deliveryOptions && typeof s3Value !== 'string') {
+				throw new NodeOperationError(
+					this.getNode(),
+					'Custom S3 Presigned URL must be text. Check the expression, or remove the option to store the PDF in PDFBolt storage.',
+					{ itemIndex },
+				);
+			}
+			customS3PresignedUrl = ((s3Value as string | undefined) ?? '').trim();
+		} else {
+			// The 1.1.x code, unchanged, so saved workflows give the same requests and the same errors.
+			customS3PresignedUrl = (this.getNodeParameter('customS3PresignedUrl', itemIndex, '') as string).trim();
+		}
 		if (customS3PresignedUrl) {
 			body.customS3PresignedUrl = customS3PresignedUrl;
 		}
@@ -299,7 +322,7 @@ export function buildRequestBody(
 			body.additionalWebhookHeaders = headers;
 		}
 
-		const retryDelaysRaw = this.getNodeParameter('retryDelays', itemIndex, '');
+		const retryDelaysRaw = deliveryOption('retryDelays');
 		const retryDelayValues = String(retryDelaysRaw ?? '')
 			.split(',')
 			.map((s) => s.trim())

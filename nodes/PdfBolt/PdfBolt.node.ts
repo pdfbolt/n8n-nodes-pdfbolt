@@ -12,6 +12,7 @@ import { convertHtmlFields } from './descriptions/ConvertHtmlDescription';
 import { convertUrlFields } from './descriptions/ConvertUrlDescription';
 import { convertTemplateFields } from './descriptions/ConvertTemplateDescription';
 import { sharedOptions } from './descriptions/SharedOptions';
+import { deliveryFieldsV1, deliveryOptions } from './descriptions/DeliveryOptions';
 import { searchPublishedTemplates } from './ListSearch';
 
 export class PdfBolt implements INodeType {
@@ -20,8 +21,8 @@ export class PdfBolt implements INodeType {
 		name: 'pdfBolt',
 		icon: { light: 'file:pdfbolt.svg', dark: 'file:pdfbolt.svg' },
 		group: ['transform'],
-		version: [1, 2],
-		defaultVersion: 2,
+		version: [1, 2, 3],
+		defaultVersion: 3,
 		subtitle: '={{{"convertHtml":"HTML to PDF","convertUrl":"URL to PDF","convertTemplate":"Template to PDF","getUsage":"Get Usage"}[$parameter["operation"]]}}',
 		description: 'Generate PDFs from HTML, URLs, and templates with PDFBolt API',
 		codex: {
@@ -155,6 +156,7 @@ export class PdfBolt implements INodeType {
 				displayName: 'Endpoint',
 				name: 'endpointType',
 				type: 'options',
+				required: true,
 				default: 'direct',
 				options: [
 					{
@@ -201,34 +203,7 @@ export class PdfBolt implements INodeType {
 					},
 				},
 			},
-			{
-				displayName: 'Custom S3 Presigned URL',
-				name: 'customS3PresignedUrl',
-				type: 'string',
-				default: '',
-				placeholder: 'https://s3-your-bucket.com?token=abcdef',
-				description: 'Presigned URL for uploading the PDF directly to your own S3 bucket. If not set, PDFs are stored in PDFBolt S3 for 24 hours. Available on paid plans. <a href="https://pdfbolt.com/docs/s3-bucket-upload" target="_blank">Learn&nbsp;more</a>.',
-				displayOptions: {
-					show: {
-						operation: ['convertHtml', 'convertUrl', 'convertTemplate'],
-						endpointType: ['sync', 'async'],
-					},
-				},
-			},
-			{
-				displayName: 'Retry Delays (Minutes)',
-				name: 'retryDelays',
-				type: 'string',
-				default: '',
-				placeholder: '1,5,15',
-				description: 'Comma-separated retry delays in minutes for failed conversions, in strictly ascending order (e.g. 1,5,15). Max 5 values, integers only, max 1440 per value. Webhook is sent only on final success or failure. <a href="https://pdfbolt.com/docs/api-endpoints/async#retrydelays" target="_blank">Learn&nbsp;more</a>.',
-				displayOptions: {
-					show: {
-						operation: ['convertHtml', 'convertUrl', 'convertTemplate'],
-						endpointType: ['async'],
-					},
-				},
-			},
+			...deliveryFieldsV1,
 			{
 				displayName: 'Additional Webhook Headers',
 				name: 'additionalWebhookHeaders',
@@ -264,6 +239,8 @@ export class PdfBolt implements INodeType {
 				},
 				description: 'Custom headers (max 10) included in the webhook callback. Useful for adding context or tracking requests. <a href="https://pdfbolt.com/docs/api-endpoints/async#additionalwebhookheaders" target="_blank">Learn&nbsp;more</a>.',
 			},
+
+			deliveryOptions,
 
 			// Additional Options
 			sharedOptions,
