@@ -41,7 +41,7 @@ To convert your own page, change the **URL** in the **PDFBolt** node and run the
 | Endpoint | What the node returns |
 | --- | --- |
 | Direct (PDF in Response) **(default)** | The PDF file in the `data` binary field. Use this option when the next node needs the file, for example as an email attachment. |
-| Sync (PDF via URL) | JSON with a download link in `documentUrl`, valid for 24 hours. On paid plans, set **Custom S3 Presigned URL** to upload the PDF to your own bucket instead. |
+| Sync (PDF via URL) | JSON with a download link in `documentUrl`, valid for 24 hours. On paid plans, add **Custom S3 Presigned URL** in **Delivery Options** to upload the PDF to your own bucket instead. |
 | Async (PDF via Webhook) | The node immediately returns JSON with a `requestId`. When the conversion finishes, PDFBolt sends the result to your HTTPS webhook as a signed JSON payload. Available on paid plans. |
 
 See the [PDFBolt API endpoint documentation](https://pdfbolt.com/docs/api-endpoints) for request and response examples.

@@ -271,9 +271,13 @@ export function buildRequestBody(
 		body.templateData = templateData ?? {};
 	}
 
-	// Endpoint-specific parameters
+	// Endpoint-specific parameters. Version 3 keeps the optional ones in Delivery Options, versions 1 and 2 at the top level.
+	const deliveryOption = (name: string): unknown =>
+		this.getNode().typeVersion >= 3
+			? (this.getNodeParameter('deliveryOptions', itemIndex, {}) as IDataObject)[name]
+			: this.getNodeParameter(name, itemIndex, '');
 	if (endpointType === 'sync' || endpointType === 'async') {
-		const customS3PresignedUrl = (this.getNodeParameter('customS3PresignedUrl', itemIndex, '') as string).trim();
+		const customS3PresignedUrl = String(deliveryOption('customS3PresignedUrl') ?? '').trim();
 		if (customS3PresignedUrl) {
 			body.customS3PresignedUrl = customS3PresignedUrl;
 		}
@@ -299,7 +303,7 @@ export function buildRequestBody(
 			body.additionalWebhookHeaders = headers;
 		}
 
-		const retryDelaysRaw = this.getNodeParameter('retryDelays', itemIndex, '');
+		const retryDelaysRaw = deliveryOption('retryDelays');
 		const retryDelayValues = String(retryDelaysRaw ?? '')
 			.split(',')
 			.map((s) => s.trim())
