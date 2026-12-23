@@ -272,12 +272,29 @@ export function buildRequestBody(
 	}
 
 	// Endpoint-specific parameters. Version 3 keeps the optional ones in Delivery Options, versions 1 and 2 at the top level.
+	const isVersion3 = this.getNode().typeVersion >= 3;
+	const deliveryOptions = isVersion3
+		? (this.getNodeParameter('deliveryOptions', itemIndex, {}) as IDataObject)
+		: {};
 	const deliveryOption = (name: string): unknown =>
-		this.getNode().typeVersion >= 3
-			? (this.getNodeParameter('deliveryOptions', itemIndex, {}) as IDataObject)[name]
-			: this.getNodeParameter(name, itemIndex, '');
+		isVersion3 ? deliveryOptions[name] : this.getNodeParameter(name, itemIndex, '');
 	if (endpointType === 'sync' || endpointType === 'async') {
-		const customS3PresignedUrl = String(deliveryOption('customS3PresignedUrl') ?? '').trim();
+		let customS3PresignedUrl: string;
+		if (isVersion3) {
+			// An added option whose expression gives no text must not silently send the PDF to PDFBolt storage instead.
+			const s3Value = deliveryOptions.customS3PresignedUrl;
+			if ('customS3PresignedUrl' in deliveryOptions && typeof s3Value !== 'string') {
+				throw new NodeOperationError(
+					this.getNode(),
+					'Custom S3 Presigned URL must be text. Check the expression, or remove the option to store the PDF in PDFBolt storage.',
+					{ itemIndex },
+				);
+			}
+			customS3PresignedUrl = ((s3Value as string | undefined) ?? '').trim();
+		} else {
+			// The 1.1.x code, unchanged, so saved workflows give the same requests and the same errors.
+			customS3PresignedUrl = (this.getNodeParameter('customS3PresignedUrl', itemIndex, '') as string).trim();
+		}
 		if (customS3PresignedUrl) {
 			body.customS3PresignedUrl = customS3PresignedUrl;
 		}

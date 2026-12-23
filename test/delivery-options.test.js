@@ -75,6 +75,35 @@ test('version 3 reads Delivery Options', async () => {
 	assert.equal('retryDelays' in leftover.body, false);
 });
 
+for (const typeVersion of [1, 2]) {
+	test(`version ${typeVersion}: a Custom S3 value that is not text still fails the item as in 1.1.x`, async () => {
+		for (const value of [undefined, null, 123]) {
+			await assert.rejects(request({ endpointType: 'sync', customS3PresignedUrl: value }, typeVersion), /trim/);
+		}
+	});
+}
+
+test('version 3: an added Custom S3 option that gives no text fails instead of using PDFBolt storage', async () => {
+	for (const value of [undefined, null, 123]) {
+		await assert.rejects(
+			request({ endpointType: 'sync', deliveryOptions: { customS3PresignedUrl: value } }, 3),
+			/Custom S3 Presigned URL must be text/,
+		);
+	}
+	const empty = await request({ endpointType: 'sync', deliveryOptions: { customS3PresignedUrl: '  ' } }, 3);
+	assert.equal('customS3PresignedUrl' in empty.body, false);
+});
+
+test('version 3: retry delays from an expression that gives a number', async () => {
+	const async = await request({ endpointType: 'async', webhook: 'https://example.com/hook', deliveryOptions: { retryDelays: 2 } }, 3);
+	assert.deepEqual(async.body.retryDelays, [2]);
+});
+
+test('version 3: sync ignores retry delays left in Delivery Options', async () => {
+	const sync = await request({ endpointType: 'sync', deliveryOptions: { retryDelays: '1,5' } }, 3);
+	assert.deepEqual(Object.keys(sync.body), ['html']);
+});
+
 test('version 3 rejects retry delays that are not whole minutes', async () => {
 	await assert.rejects(
 		request({ endpointType: 'async', webhook: 'https://example.com/hook', deliveryOptions: { retryDelays: '1,2.5' } }, 3),

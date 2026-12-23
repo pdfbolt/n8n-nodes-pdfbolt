@@ -20,8 +20,9 @@ const retryDelays: INodeProperties = {
 	description: 'Comma-separated retry delays in minutes for failed conversions, in strictly ascending order (e.g. 1,5,15). Max 5 values, integers only, max 1440 per value. Webhook is sent only on final success or failure. <a href="https://pdfbolt.com/docs/api-endpoints/async#retrydelays" target="_blank">Learn&nbsp;more</a>.',
 };
 
-// Versions 1 and 2 (1.0.x and 1.1.x): top-level fields. Saved workflows keep their typeVersion and these
-// parameters, so they run unchanged.
+// Versions 1 and 2 (1.0.x and 1.1.x): top-level fields, kept only for compatibility and hidden from new nodes.
+// Saved workflows keep their typeVersion and these parameters, so they run unchanged; removing the fields would
+// drop the stored values when n8n loads such a workflow.
 export const deliveryFieldsV1: INodeProperties[] = [
 	{
 		...customS3PresignedUrl,
